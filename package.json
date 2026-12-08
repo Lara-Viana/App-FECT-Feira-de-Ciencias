@@ -1,36 +1,42 @@
 {
   "name": "feira-ciencias",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "main": "expo-router/entry",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "android:sync": "next build && cap sync android",
-    "android:open": "cap open android",
-    "icons": "node scripts/gen-icons.mjs"
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "android:prebuild": "expo prebuild --platform android --clean",
+    "android:apk": "expo prebuild --platform android --clean && cd android && gradlew assembleRelease",
+    "android:apk:unix": "expo prebuild --platform android --clean && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
-    "@capacitor/android": "^8.6.2",
-    "@capacitor/core": "^8.6.2",
+    "@expo-google-fonts/ibm-plex-mono": "^0.4.2",
+    "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
+    "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.1",
+    "expo-constants": "~58.0.16",
+    "expo-font": "~58.0.12",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.0.34",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.5",
     "firebase": "^13.4.0",
-    "lucide-react": "^1.41.0",
-    "next": "16.3.4",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "lucide-react-native": "^1.89.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4"
   },
   "devDependencies": {
-    "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^8.6.2",
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.3.4",
-    "sharp": "^0.35.5",
-    "tailwindcss": "^4",
-    "typescript": "^5"
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
   }
 }

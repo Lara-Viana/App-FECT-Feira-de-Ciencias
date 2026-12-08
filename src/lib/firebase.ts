@@ -1,8 +1,10 @@
 // Inicialização do Firebase (banco de dados Cloud Firestore).
 //
-// As chaves vêm de variáveis de ambiente `NEXT_PUBLIC_FIREBASE_*` (arquivo `.env.local`,
-// veja `.env.example`). Elas são "embutidas" no app na hora do build.
+// As chaves vêm de variáveis de ambiente `EXPO_PUBLIC_FIREBASE_*` (arquivo `.env`,
+// veja `.env.example`). O Expo as "embute" no app na hora do build.
+// Atenção: o Expo só substitui `process.env.EXPO_PUBLIC_...` escrito por extenso.
 
+import { Platform } from "react-native";
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import {
   initializeFirestore,
@@ -13,15 +15,15 @@ import {
 } from "firebase/firestore";
 
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
-/** `true` quando o `.env.local` foi preenchido. As telas usam isso para avisar o usuário. */
+/** `true` quando o `.env` foi preenchido. As telas usam isso para avisar o usuário. */
 export const firebaseConfigurado = Boolean(
   firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId
 );
@@ -32,27 +34,27 @@ let db: Firestore | null = null;
 /**
  * Devolve a instância do Firestore (criada uma única vez — padrão "singleton").
  *
- * No navegador/APK ligamos o cache local persistente (IndexedDB): os dados já
- * baixados continuam disponíveis sem internet e as gravações feitas offline são
- * enviadas sozinhas quando a conexão volta.
+ * - Android/iOS: o SDK web do Firebase roda com cache em memória (os dados lidos
+ *   continuam disponíveis enquanto o app está aberto) e detecta sozinho quando
+ *   precisa usar "long polling" no lugar de WebSocket.
+ * - Web (`npm run web`): liga o cache persistente no IndexedDB, como antes.
  */
 export function getDb(): Firestore {
   if (db) return db;
 
   app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-  if (typeof window !== "undefined") {
-    try {
-      db = initializeFirestore(app, {
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-      });
-    } catch {
-      // Já inicializado (ex.: hot reload) ou IndexedDB indisponível: usa o modo padrão.
-      db = getFirestore(app);
-    }
-  } else {
+  try {
+    db =
+      Platform.OS === "web"
+        ? initializeFirestore(app, {
+            localCache: persistentLocalCache({
+              tabManager: persistentMultipleTabManager(),
+            }),
+          })
+        : initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  } catch {
+    // Já inicializado (ex.: fast refresh) ou IndexedDB indisponível: usa o modo padrão.
     db = getFirestore(app);
   }
   return db;

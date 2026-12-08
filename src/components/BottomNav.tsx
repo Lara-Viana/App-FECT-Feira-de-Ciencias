@@ -1,23 +1,33 @@
-"use client";
-
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Home, FlaskConical, Trophy, ClipboardCheck, UserCircle2, LogIn } from "lucide-react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { usePathname } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  Home,
+  FlaskConical,
+  Trophy,
+  ClipboardCheck,
+  UserCircle2,
+  LogIn,
+  type LucideIcon,
+} from "lucide-react-native";
 import { useAuth } from "@/context/AuthContext";
+import { goToTab } from "@/lib/navigation";
+import { colors, fonts } from "@/theme";
 
 type Tab = {
   href: string;
   label: string;
-  icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  icon: LucideIcon;
 };
 
 /**
- * Barra de navegação inferior (estilo app de celular).
+ * Barra de navegação inferior.
  * A última aba muda conforme o perfil: Entrar (visitante), Avaliar (professor) ou Minha nota (aluno).
  */
 export default function BottomNav() {
   const pathname = usePathname();
   const { session } = useAuth();
+  const insets = useSafeAreaInsets();
 
   const baseTabs: Tab[] = [
     { href: "/", label: "Início", icon: Home },
@@ -38,36 +48,56 @@ export default function BottomNav() {
   const tabs = [...baseTabs, lastTab];
 
   return (
-    <nav
-      className="fixed bottom-0 inset-x-0 z-40 border-t border-line bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80"
-      aria-label="Navegação principal"
+    <View
+      style={[styles.nav, { paddingBottom: insets.bottom }]}
+      accessibilityRole="tablist"
+      accessibilityLabel="Navegação principal"
     >
-      <div className="mx-auto max-w-md grid grid-cols-4">
-        {tabs.map((tab) => {
-          // Aba ativa: a Início só quando a rota é exatamente "/"; as outras por prefixo.
-          const active =
-            tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
-          const Icon = tab.icon;
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={`flex flex-col items-center justify-center gap-1 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-forest ${
-                active ? "text-forest" : "text-ink-soft"
-              }`}
-            >
-              <Icon size={22} strokeWidth={active ? 2.4 : 1.8} />
-              <span className={`text-[11px] ${active ? "font-semibold" : ""}`}>
-                {tab.label}
-              </span>
-              <span
-                className="h-1 w-1 rounded-full"
-                style={{ background: active ? "var(--amber)" : "transparent" }}
-              />
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+      {tabs.map((tab) => {
+        // Aba ativa: a Início só quando a rota é exatamente "/"; as outras por prefixo.
+        const active = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+        const Icon = tab.icon;
+        const color = active ? colors.forest : colors.inkSoft;
+        return (
+          <Pressable
+            key={tab.href}
+            onPress={() => {
+              if (!active || pathname !== tab.href) goToTab(tab.href);
+            }}
+            style={styles.tab}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={tab.label}
+          >
+            <Icon size={22} strokeWidth={active ? 2.4 : 1.8} color={color} />
+            <Text style={[styles.label, { color }, active && styles.labelActive]}>
+              {tab.label}
+            </Text>
+            <View
+              style={[styles.dot, { backgroundColor: active ? colors.amber : "transparent" }]}
+            />
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  nav: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    backgroundColor: "rgba(255,253,247,0.97)",
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingVertical: 10,
+  },
+  label: { fontFamily: fonts.body400, fontSize: 11 },
+  labelActive: { fontFamily: fonts.body600 },
+  dot: { width: 4, height: 4, borderRadius: 2 },
+});

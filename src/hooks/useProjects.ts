@@ -1,4 +1,3 @@
-"use client";
 
 // Hooks React que ligam as telas ao Firestore (leitura em tempo real).
 // Cada tela só precisa chamar `useProjects()` / `useProject(id)` e reagir a { dados, carregando, erro }.
@@ -9,7 +8,7 @@ import { ouvirProjeto, ouvirProjetos } from "@/lib/projectsService";
 import type { Project } from "@/lib/mockData";
 
 const MSG_SEM_CONFIG =
-  "Firebase não configurado. Preencha o arquivo .env.local (veja .env.example).";
+  "Firebase não configurado. Preencha o arquivo .env (veja .env.example).";
 
 /** Lista de todos os projetos, atualizada sozinha sempre que o banco mudar. */
 export function useProjects() {

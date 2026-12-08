@@ -1,45 +1,67 @@
-import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
+import { MapPin } from "lucide-react-native";
 import type { Project } from "@/lib/mockData";
+import { colors, fonts, ui } from "@/theme";
 import AreaChip from "./AreaChip";
 import ProjectVisual from "./ProjectVisual";
 
 /** Cartão de um projeto na lista; ao tocar abre a tela de detalhe. */
 export default function ProjectCard({ project }: { project: Project }) {
   return (
-    <Link
-      href={`/projetos/detalhe?id=${project.id}`}
-      className="block border border-line bg-white hover:border-forest transition-colors"
+    <Pressable
+      onPress={() => router.push({ pathname: "/projetos/detalhe", params: { id: project.id } })}
+      style={({ pressed }) => [ui.card, pressed && styles.pressed]}
+      accessibilityRole="link"
+      accessibilityLabel={project.title}
     >
-      <ProjectVisual area={project.area} code={project.code} className="h-32 w-full" />
-      <div className="p-4">
-        <div className="flex items-center justify-between gap-2 mb-2">
+      <ProjectVisual area={project.area} code={project.code} style={{ height: 128 }} />
+      <View style={styles.body}>
+        <View style={styles.top}>
           <AreaChip area={project.area} />
           {project.score !== null && (
-            <span
-              className="font-mono-tag text-[12px] font-medium"
-              style={{ color: "var(--forest)" }}
-            >
-              {project.score.toFixed(1)}
-            </span>
+            <Text style={styles.score}>{project.score.toFixed(1)}</Text>
           )}
-        </div>
-        <h3 className="font-display text-[16px] font-semibold leading-snug">
-          {project.title}
-        </h3>
-        <p className="text-[13px] text-ink-soft mt-1.5 leading-relaxed">
-          {project.summary}
-        </p>
-        <div className="mt-3 pt-3 border-t border-line flex items-center justify-between">
-          <span className="text-[12px] text-ink-soft truncate">
+        </View>
+        <Text style={styles.title}>{project.title}</Text>
+        <Text style={[ui.muted, styles.summary]}>{project.summary}</Text>
+        <View style={styles.footer}>
+          <Text style={styles.group} numberOfLines={1}>
             {project.group.join(", ")}
-          </span>
-          <span className="flex items-center gap-1 text-[11px] text-ink-soft shrink-0 ml-2">
-            <MapPin size={12} />
-            {project.location.split(" – ")[0]}
-          </span>
-        </div>
-      </div>
-    </Link>
+          </Text>
+          <View style={styles.location}>
+            <MapPin size={12} color={colors.inkSoft} />
+            <Text style={styles.locationText}>{project.location.split(" – ")[0]}</Text>
+          </View>
+        </View>
+      </View>
+    </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  pressed: { borderColor: colors.forest },
+  body: { padding: 16 },
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 8,
+  },
+  score: { fontFamily: fonts.mono500, fontSize: 12, color: colors.forest },
+  title: { fontFamily: fonts.display600, fontSize: 16, lineHeight: 21, color: colors.ink },
+  summary: { marginTop: 6 },
+  footer: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  group: { flex: 1, fontFamily: fonts.body400, fontSize: 12, color: colors.inkSoft },
+  location: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: 8 },
+  locationText: { fontFamily: fonts.body400, fontSize: 11, color: colors.inkSoft },
+});

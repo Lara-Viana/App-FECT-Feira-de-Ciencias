@@ -1,5 +1,8 @@
 // Mensagens padronizadas de "carregando" e "erro" para as telas que leem do Firestore.
 
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { colors, ui } from "@/theme";
+
 export default function DataState({
   loading,
   error,
@@ -9,16 +12,31 @@ export default function DataState({
 }) {
   if (error) {
     return (
-      <p
-        className="mx-5 mt-5 border px-3.5 py-3 text-[13px] leading-relaxed"
-        style={{ borderColor: "var(--amber)", background: "var(--paper-2)" }}
-      >
-        Não foi possível carregar os dados: {error}
-      </p>
+      <View style={[ui.alertBox, styles.error]}>
+        <Text style={[ui.muted, { color: colors.ink }]}>
+          Não foi possível carregar os dados: {error}
+        </Text>
+      </View>
     );
   }
   if (loading) {
-    return <p className="px-5 pt-6 text-[13px] text-ink-soft">Carregando…</p>;
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="small" color={colors.forest} />
+        <Text style={ui.muted}>Carregando…</Text>
+      </View>
+    );
   }
   return null;
 }
+
+const styles = StyleSheet.create({
+  error: { marginHorizontal: 20, marginTop: 20 },
+  loading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+  },
+});

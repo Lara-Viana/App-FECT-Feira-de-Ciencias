@@ -1,15 +1,32 @@
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
 import BottomNav from "./BottomNav";
 
 /**
- * Moldura padrão das telas: conteúdo centralizado (largura de celular) com espaço
- * embaixo para a barra de navegação inferior.
+ * Moldura padrão das telas: conteúdo rolável com espaço embaixo e a barra de
+ * navegação inferior fixa. O KeyboardAvoidingView evita que o teclado cubra os formulários.
  */
 export default function PageShell({ children }: { children: ReactNode }) {
   return (
     <>
-      <main className="mx-auto w-full max-w-md flex-1 pb-24">{children}</main>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
       <BottomNav />
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  content: { paddingBottom: 32 },
+});

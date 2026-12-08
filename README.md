@@ -1,7 +1,11 @@
 # Feira de Ciências — IFSULDEMINAS Campus Muzambinho
 
-Aplicativo da feira (FECT) feito em **Next.js 16 + React 19 + TypeScript + Tailwind CSS v4**, com banco de dados
-**Firebase (Cloud Firestore)**, instalável como **PWA** e empacotado como **APK Android** com **Capacitor**.
+Aplicativo da feira (FECT) feito em **React Native + Expo (expo-router) + TypeScript**, com banco de dados
+**Firebase (Cloud Firestore)**. Roda no **Android**, no **iOS** e também no **navegador** (Expo Web),
+e o **APK Android** é gerado pelo próprio Expo.
+
+> Este app foi migrado de Next.js + Capacitor para React Native. As telas, rotas, regras de
+> acesso e o CRUD no Firestore continuam os mesmos.
 
 ## O que o app faz
 
@@ -20,7 +24,7 @@ Aplicativo da feira (FECT) feito em **Next.js 16 + React 19 + TypeScript + Tailw
 | **U**pdate | Gerenciar → lápis (editar) e Avaliar → nota/feedback | `atualizarProjeto` / `salvarAvaliacao` |
 | **D**elete | Gerenciar → lixeira | `excluirProjeto` |
 
-> O login ainda é **simulado** (escolhe-se um nome da lista; fica no `localStorage`). Veja `firestore.rules`.
+> O login ainda é **simulado** (escolhe-se um nome da lista; fica no `AsyncStorage` do celular). Veja `firestore.rules`.
 
 ## 1. Baixar o projeto
 
@@ -42,17 +46,17 @@ Escolha **uma** das duas formas de baixar:
 > **Windows:** se aparecer o erro `Filename too long`, baixe em uma pasta de caminho curto (ex.: `C:\projetos`)
 > ou use `git clone -c core.longpaths=true <endereço>`.
 
-## 2. Rodar no computador
+## 2. Rodar o app
 
 Dentro da pasta do projeto:
 
 1. Crie o arquivo de configuração do banco. **Não precisa alterar nada nele:** o Firebase do trabalho já está preenchido.
 
    ```bash
-   cp .env.example .env.local
+   cp .env.example .env
    ```
 
-   No Prompt de Comando do Windows, use: `copy .env.example .env.local`.
+   No Prompt de Comando do Windows, use: `copy .env.example .env`.
 
 2. Instale as dependências (precisa de internet e pode demorar alguns minutos):
 
@@ -60,17 +64,24 @@ Dentro da pasta do projeto:
    npm install
    ```
 
-3. Inicie o app:
+3. Inicie o servidor do Expo:
 
    ```bash
-   npm run dev
+   npm start
    ```
 
-4. Abra `http://localhost:3000` no navegador. O layout é pensado para celular: aperte F12 e clique no ícone de
-   celular. Para parar o app, aperte `Ctrl + C` no terminal.
+4. Escolha onde abrir:
+   - **No celular (mais fácil):** instale o app **Expo Go** (Play Store / App Store), conecte o celular na
+     mesma rede Wi-Fi do computador e leia o QR Code que aparece no terminal.
+   - **No emulador Android:** com o Android Studio e um emulador aberto, aperte `a` no terminal.
+   - **No navegador:** aperte `w` no terminal (ou rode `npm run web`). Use F12 → ícone de celular.
+
+   Para parar, aperte `Ctrl + C` no terminal.
 
 O banco já tem os projetos de exemplo. Se a lista estiver vazia, entre como **Professor → Gerenciar projetos →
 Carregar projetos de exemplo**.
+
+> Mudou o `.env`? Reinicie com `npx expo start --clear` para o Expo ler os valores novos.
 
 > **Windows (PowerShell):** se o `npm` for bloqueado com a mensagem de que a execução de scripts está desabilitada,
 > use o **Prompt de Comando** (cmd) no lugar do PowerShell.
@@ -81,69 +92,53 @@ Carregar projetos de exemplo**.
 2. **Criação → Firestore Database → Criar banco de dados** (região `southamerica-east1`, modo produção).
 3. Aba **Regras** → cole o conteúdo de `firestore.rules` → **Publicar**.
 4. **Configurações do projeto (engrenagem) → Seus aplicativos → ícone Web `</>`** → registre o app e copie o `firebaseConfig`.
-5. No seu `.env.local`, troque os valores pelos do novo projeto.
+5. No seu `.env`, troque os valores pelos do novo projeto (as variáveis começam com `EXPO_PUBLIC_`).
 
-## 3. PWA (o que é)
-
-*Progressive Web App* é um site que o navegador deixa **instalar como app** (ícone na tela inicial, tela cheia, funciona
-offline). Aqui isso é feito por:
-
-- `src/app/manifest.ts` — nome, ícones e cores do app;
-- `public/sw.js` + `src/components/PwaRegister.tsx` — *service worker* (cache para abrir sem internet);
-- Firestore com cache local persistente (`src/lib/firebase.ts`) — dados já baixados ficam disponíveis offline.
-
-Para testar: `npm run build` → servir a pasta `out/` com HTTPS (ex.: Firebase Hosting / Vercel) → menu do Chrome →
-**Instalar app**.
-
-## 4. Gerar o APK (Android)
-
-O Capacitor pega o site exportado (`out/`) e o coloca dentro de um app Android (`android/`).
+## 3. Gerar o APK (Android)
 
 **Sem instalar nada:** o GitHub Actions (`.github/workflows/build-apk.yml`) gera o APK a cada envio (push) para a
-branch `feature/firebase-crud-apk`. Para baixar: aba **Actions** do repositório → **Gerar APK** → abra uma execução
-concluída → **Artifacts** → `fect-apk` (precisa estar logado no GitHub; o `.apk` vem dentro de um `.zip`).
-O workflow usa a configuração do Firebase escrita no próprio arquivo, e não o `.env.local`.
+`main` ou a `feature/firebase-crud-apk`. Para baixar: aba **Actions** do repositório → **Gerar APK** → abra uma
+execução concluída → **Artifacts** → `fect-apk` (precisa estar logado no GitHub; o `.apk` vem dentro de um `.zip`).
+O workflow usa a configuração do Firebase escrita no próprio arquivo, e não o `.env`.
 
-**No seu computador**, os pré-requisitos são: **JDK 21** e **Android SDK** (instalados com o Android Studio) e o `.env.local` preenchido.
-
-```bash
-npm run android:sync     # build do site + copia para o projeto Android
-npm run android:open     # abre no Android Studio -> Build > Build APK(s)
-```
-
-Ou pela linha de comando (Windows):
+**No seu computador**, os pré-requisitos são **JDK 17** e **Android SDK** (instalados com o Android Studio) e o
+`.env` preenchido:
 
 ```bash
-cd android
-gradlew.bat assembleDebug
+npm run android:apk        # Windows (Prompt de Comando)
+npm run android:apk:unix   # Linux / macOS / Git Bash
 ```
 
-O APK sai em `android/app/build/outputs/apk/debug/app-debug.apk`.
+Isso gera a pasta `android/` (projeto nativo, criado pelo `expo prebuild` a partir do `app.json` — não é
+versionada) e compila o APK em `android/app/build/outputs/apk/release/app-release.apk`.
+
+> O APK é assinado com a chave de debug: serve para instalar e testar, não para a Play Store.
+> Alternativa na nuvem da Expo: `npx eas-cli build -p android --profile preview` (precisa de conta Expo).
 
 ## Estrutura principal
 
 ```
 src/
-  app/
-    layout.tsx                 # fontes, tema, AuthProvider, registro do PWA
-    manifest.ts                # manifesto do PWA
-    page.tsx                   # Início — evento e cronograma
-    login/page.tsx             # Login simulado — professor / aluno / visitante
-    projetos/page.tsx          # Lista de projetos (Firestore) com filtro por área
-    projetos/detalhe/page.tsx  # Detalhe:  /projetos/detalhe?id=...
-    premiacao/page.tsx         # Pódio calculado pelas notas
-    avaliador/page.tsx         # Painel do professor
-    avaliador/avaliar/page.tsx # Nota + feedback (UPDATE)
-    avaliador/gerenciar/page.tsx # Lista com editar / excluir (READ / DELETE)
-    avaliador/editar/page.tsx  # Formulário criar/editar (CREATE / UPDATE)
-    aluno/page.tsx             # Nota e feedback do aluno
-  components/                  # Header, BottomNav, ProjectCard, DataState, PwaRegister...
-  context/AuthContext.tsx      # Sessão simulada
+  app/                         # Telas (expo-router: cada arquivo é uma rota)
+    _layout.tsx                # fontes, AuthProvider, navegação em pilha (Stack)
+    index.tsx                  # Início — evento e cronograma
+    login.tsx                  # Login simulado — professor / aluno / visitante
+    projetos/index.tsx         # Lista de projetos (Firestore) com filtro por área
+    projetos/detalhe.tsx       # Detalhe:  /projetos/detalhe?id=...
+    premiacao.tsx              # Pódio calculado pelas notas
+    avaliador/index.tsx        # Painel do professor
+    avaliador/avaliar.tsx      # Nota + feedback (UPDATE)
+    avaliador/gerenciar.tsx    # Lista com editar / excluir (READ / DELETE)
+    avaliador/editar.tsx       # Formulário criar/editar (CREATE / UPDATE)
+    aluno.tsx                  # Nota e feedback do aluno
+  components/                  # Header, TopBar, BottomNav, PageShell, ProjectCard, Field, OptionList...
+  context/AuthContext.tsx      # Sessão simulada (AsyncStorage)
   hooks/useProjects.ts         # Leitura em tempo real do Firestore
   lib/firebase.ts              # Inicialização do Firebase
   lib/projectsService.ts       # CRUD no Firestore
+  lib/navigation.ts            # Atalhos de navegação (trocar de aba, voltar)
   lib/mockData.ts              # Tipos + dados de exemplo (seed) + evento/cronograma
-android/                       # Projeto Android gerado pelo Capacitor
-capacitor.config.ts            # Configuração do Capacitor
+  theme.ts                     # Cores, fontes e estilos compartilhados
+app.json                       # Configuração do Expo (nome, ícone, pacote Android)
 firestore.rules                # Regras de segurança do banco
 ```
