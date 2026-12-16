@@ -12,10 +12,10 @@ import DataState from "@/components/DataState";
 import { useProject } from "@/hooks/useProjects";
 
 export default function AlunoPage() {
-  const { session, loading } = useAuth();
+  const { session, usuario, loading } = useAuth();
   const router = useRouter();
   // Busca em tempo real o projeto do aluno logado (nota e feedback aparecem assim que o professor salvar).
-  const { project, loading: loadingProject, error } = useProject(session?.projectId ?? null);
+  const { project, loading: loadingProject, error } = useProject(usuario.projetoId);
 
   useEffect(() => {
     if (!loading && session?.role !== "aluno") {

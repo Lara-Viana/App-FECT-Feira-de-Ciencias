@@ -12,29 +12,29 @@ import { useAuth } from "@/context/AuthContext";
 import { useProjects } from "@/hooks/useProjects";
 
 export default function AvaliadorPage() {
-  const { session, loading } = useAuth();
+  const { usuario, loading } = useAuth();
   const router = useRouter();
   // Projetos vindos do Firestore em tempo real.
   const { projects, loading: loadingProjects, error } = useProjects();
 
   // Só professor acessa esta tela; os demais vão para o login.
   useEffect(() => {
-    if (!loading && session?.role !== "professor") {
+    if (!loading && !usuario.podeGerenciar()) {
       router.replace("/login");
     }
-  }, [loading, session, router]);
+  }, [loading, usuario, router]);
 
-  if (loading || session?.role !== "professor") {
+  if (loading || !usuario.podeGerenciar()) {
     return null;
   }
 
   // Separa os projetos ainda sem nota dos já avaliados.
-  const pending = projects.filter((p) => p.score === null);
-  const done = projects.filter((p) => p.score !== null);
+  const pending = projects.filter((p) => !p.avaliado);
+  const done = projects.filter((p) => p.avaliado);
 
   return (
     <>
-      <Header eyebrow={session.name} title="Avaliar projetos" />
+      <Header eyebrow={usuario.nome} title="Avaliar projetos" />
       <PageShell>
         <DataState loading={loadingProjects} error={error} />
 

@@ -13,12 +13,22 @@ Aplicativo da feira (FECT) feito em **Next.js 16 + React 19 + TypeScript + Tailw
 
 ### CRUD (coleção `projetos` no Firestore)
 
-| Operação | Onde no app | Função (`src/lib/projectsService.ts`) |
+| Operação | Onde no app | Função (`repositorioProjetos`, em `src/lib/projectsService.ts`) |
 | --- | --- | --- |
-| **C**reate | Avaliar → Gerenciar projetos → *Novo projeto* | `criarProjeto` |
-| **R**ead | Projetos, Detalhe, Premiação, Avaliar, Aluno (tempo real) | `ouvirProjetos` / `ouvirProjeto` |
-| **U**pdate | Gerenciar → lápis (editar) e Avaliar → nota/feedback | `atualizarProjeto` / `salvarAvaliacao` |
-| **D**elete | Gerenciar → lixeira | `excluirProjeto` |
+| **C**reate | Avaliar → Gerenciar projetos → *Novo projeto* | `criar` |
+| **R**ead | Projetos, Detalhe, Premiação, Avaliar, Aluno (tempo real) | `ouvirTodos` / `ouvirUm` |
+| **U**pdate | Gerenciar → lápis (editar) e Avaliar → nota/feedback | `atualizar` / `salvarAvaliacao` |
+| **D**elete | Gerenciar → lixeira | `excluir` |
+
+## Orientação a objetos e segurança
+
+As regras do sistema estão em classes, em `src/domain/` (`Projeto`, `Avaliacao`, `Usuario` e subclasses,
+validadores e `VerificadorEndereco`). Toda entrada é padronizada e validada antes de ir para o banco, com
+conferência de CPF e rua. O detalhamento, os testes e as limitações estão em [`RELATORIO.txt`](RELATORIO.txt).
+
+Para rodar os testes: `npm test`.
+
+As regras novas do banco (`firestore.rules`) precisam ser publicadas no Console do Firebase para valer.
 
 > O login ainda é **simulado** (escolhe-se um nome da lista; fica no `localStorage`). Veja `firestore.rules`.
 
@@ -142,7 +152,8 @@ src/
   hooks/useProjects.ts         # Leitura em tempo real do Firestore
   lib/firebase.ts              # Inicialização do Firebase
   lib/projectsService.ts       # CRUD no Firestore
-  lib/mockData.ts              # Tipos + dados de exemplo (seed) + evento/cronograma
+  lib/mockData.ts              # Dados de exemplo (seed) + evento/cronograma
+  domain/                      # Classes: projeto, avaliação, usuários, validadores, endereço
 android/                       # Projeto Android gerado pelo Capacitor
 capacitor.config.ts            # Configuração do Capacitor
 firestore.rules                # Regras de segurança do banco

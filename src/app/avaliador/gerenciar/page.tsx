@@ -15,27 +15,27 @@ import AreaChip from "@/components/AreaChip";
 import DataState from "@/components/DataState";
 import { useAuth } from "@/context/AuthContext";
 import { useProjects } from "@/hooks/useProjects";
-import { carregarProjetosDeExemplo, excluirProjeto } from "@/lib/projectsService";
+import { repositorioProjetos } from "@/lib/projectsService";
 
 export default function GerenciarProjetosPage() {
-  const { session, loading } = useAuth();
+  const { usuario, loading } = useAuth();
   const router = useRouter();
   const { projects, loading: loadingProjects, error } = useProjects();
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && session?.role !== "professor") {
+    if (!loading && !usuario.podeGerenciar()) {
       router.replace("/login");
     }
-  }, [loading, session, router]);
+  }, [loading, usuario, router]);
 
-  if (loading || session?.role !== "professor") return null;
+  if (loading || !usuario.podeGerenciar()) return null;
 
   /** DELETE: confirma com o usuário antes de apagar do banco. */
   const handleExcluir = async (id: string, titulo: string) => {
     if (!window.confirm(`Excluir o projeto "${titulo}"? Essa ação não pode ser desfeita.`)) return;
     try {
-      await excluirProjeto(id);
+      await repositorioProjetos.excluir(id);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Falha ao excluir.");
     }
@@ -44,7 +44,7 @@ export default function GerenciarProjetosPage() {
   /** Popula o banco vazio com os 6 projetos de exemplo. */
   const handleExemplo = async () => {
     try {
-      await carregarProjetosDeExemplo();
+      await repositorioProjetos.carregarExemplos();
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Falha ao carregar exemplos.");
     }

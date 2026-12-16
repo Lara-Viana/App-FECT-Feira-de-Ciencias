@@ -5,28 +5,10 @@
 //   (botão "Carregar projetos de exemplo" na tela Gerenciar projetos).
 // - eventInfo, schedule e os usuários fictícios continuam locais (não fazem parte do CRUD).
 
-export type Area =
-  | "Exatas"
-  | "Biológicas"
-  | "Agrárias"
-  | "Humanas"
-  | "Tecnologia";
+import type { Area, DadosProjeto } from "@/domain/Projeto";
 
-export type Project = {
-  id: string;
-  code: string; // código do estande, ex: "A-08"
-  title: string;
-  summary: string;
-  description: string;
-  area: Area;
-  group: string[];
-  advisor: string;
-  location: string; // pavilhão / bloco
-  image: string;
-  score: number | null;
-  feedback: string | null;
-  studentUsername: string; // dono do projeto, p/ tela do aluno
-};
+export type { Area };
+export type Project = DadosProjeto;
 
 export type ScheduleItem = {
   time: string;
