@@ -95,7 +95,8 @@ function FormularioProjeto({ project }: { project?: Projeto }) {
 
     try {
       // Só consulta a internet se o endereço for novo ou tiver mudado.
-      const mudou = rua.trim() !== (project?.rua ?? "") || (rua.trim() !== "" && cep !== project?.cep);
+      const cepMudou = cep !== (project?.cep ?? "37890-000");
+      const mudou = rua.trim() !== (project?.rua ?? "") || cepMudou;
       const endereco = mudou ? await new VerificadorEndereco().verificar(cep, rua) : null;
 
       // Valida e padroniza tudo; se algo estiver errado, nada é gravado.

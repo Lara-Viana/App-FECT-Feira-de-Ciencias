@@ -28,6 +28,18 @@ function normalizarRua(rua: string): string {
     .replace(/^(rua|r\.|avenida|av\.|av|travessa|praca|alameda|estrada|rodovia)\s+/, "");
 }
 
+/** "Doutor Américo Luz" pode ser digitado só como "Américo Luz". */
+function semTitulo(nome: string): string {
+  return nome.replace(/^((doutor|dr\.?|professor|prof\.?|coronel|cel\.?|padre|dom|senador|governador|presidente|capitao|major)\s+)+/, "");
+}
+
+/** Só vale o nome completo: um pedaço, como "Doutor", não identifica rua nenhuma. */
+function mesmaRua(digitada: string, oficial: string): boolean {
+  const a = normalizarRua(digitada);
+  const b = normalizarRua(oficial);
+  return a === b || a === semTitulo(b);
+}
+
 export class VerificadorEndereco {
   private readonly buscar: Buscador;
 
@@ -80,7 +92,7 @@ export class VerificadorEndereco {
       return (
         local?.toLowerCase() === mesmaCidade &&
         address?.road !== undefined &&
-        ` ${normalizarRua(address.road)} `.includes(` ${procurada} `)
+        mesmaRua(digitada, address.road)
       );
     });
     if (!achada) throw new ErroValidacao(`Rua: "${digitada}" não foi encontrada em ${cidade}/${uf}.`);

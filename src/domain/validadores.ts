@@ -55,7 +55,12 @@ export class ValidadorTexto extends Validador<string> {
 
   /** Padronização aplicada antes de conferir. As subclasses podem trocar. */
   protected padronizar(entrada: string): string {
-    return entrada.replace(/\s+/g, " ").trim();
+    return entrada
+      .replace(/\r\n?/g, "\n")
+      .replace(/[^\S\n]+/g, " ") // espaços repetidos, mantendo as quebras de linha
+      .replace(/ ?\n ?/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
   }
 
   converter(entrada: string): string {

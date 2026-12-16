@@ -35,6 +35,11 @@ test("nota aceita vírgula e só vai de 0 a 10 com uma casa", () => {
   }
 });
 
+test("texto longo mantém os parágrafos", () => {
+  const avaliacao = Avaliacao.criar("8", "  Muito   bom. \r\n\r\n\r\nMelhorar o banner.  ");
+  assert.equal(avaliacao.feedback, "Muito bom.\n\nMelhorar o banner.");
+});
+
 test("CPF confere os dígitos verificadores", () => {
   const v = new ValidadorCPF();
   assert.equal(v.converter(CPF_TESTE), "52998224725");
@@ -119,6 +124,15 @@ test("endereço: CEP inexistente e rua errada são recusados", async () => {
   };
   const v = new VerificadorEndereco(falso);
   assert.deepEqual(await v.verificar("37890000", "tiradentes"), endereco);
+  const comTitulo = new VerificadorEndereco(async (url) =>
+    url.includes("viacep")
+      ? { logradouro: "", localidade: "Muzambinho", uf: "MG" }
+      : [{ address: { road: "Avenida Doutor Américo Luz", town: "Muzambinho" } }]
+  );
+  assert.equal((await comTitulo.verificar("37890-000", "Americo Luz")).rua, "Avenida Doutor Américo Luz");
+  for (const pedaco of ["Doutor", "Luz", "Doutor Américo"]) {
+    await assert.rejects(comTitulo.verificar("37890-000", pedaco), /não foi encontrada/, pedaco);
+  }
   await assert.rejects(v.verificar("99999-999", "Rua Tiradentes"), /CEP: não encontrado/);
   await assert.rejects(v.verificar("37890-000", "Rua Inventada"), /não foi encontrada/);
   const semInternet = new VerificadorEndereco(async () => { throw new Error("off"); });

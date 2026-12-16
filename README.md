@@ -26,7 +26,7 @@ As regras do sistema estão em classes, em `src/domain/` (`Projeto`, `Avaliacao`
 validadores e `VerificadorEndereco`). Toda entrada é padronizada e validada antes de ir para o banco, com
 conferência de CPF e rua. O detalhamento, os testes e as limitações estão em [`RELATORIO.txt`](RELATORIO.txt).
 
-Para rodar os testes: `npm test`.
+Para rodar os testes: `npm test` (precisa do Node 22.18 ou mais novo).
 
 As regras novas do banco (`firestore.rules`) precisam ser publicadas no Console do Firebase para valer.
 

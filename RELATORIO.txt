@@ -85,8 +85,9 @@ ATENÇÃO: as regras precisam ser publicadas no Console do Firebase para passar 
 
 4. RESULTADOS DOS TESTES
 
-4.1 Testes automáticos (npm test): 11 de 11 aprovados
+4.1 Testes automáticos (npm test): 12 de 12 aprovados
 
+  - Texto longo mantém os parágrafos
   - Nota aceita vírgula e recusa valores fora de 0 a 10
   - CPF confere os dígitos verificadores
   - Código do estande é padronizado

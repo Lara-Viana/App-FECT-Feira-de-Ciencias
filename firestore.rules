@@ -46,8 +46,17 @@ service cloud.firestore {
           && (!('cidade' in d) || texto(d.cidade, 2, 60));
       }
 
+      // Avaliar um projeto antigo, fora dos limites novos, continua possível:
+      // quando só nota e feedback mudam, só eles são conferidos.
+      function soAvaliacao(d) {
+        return d.diff(resource.data).affectedKeys().hasOnly(['score', 'feedback'])
+          && d.score is number && d.score >= 0 && d.score <= 10
+          && texto(d.feedback, 10, 600);
+      }
+
       allow read: if true;
-      allow create, update: if valido(request.resource.data);
+      allow create: if valido(request.resource.data);
+      allow update: if soAvaliacao(request.resource.data) || valido(request.resource.data);
       allow delete: if true;
     }
   }
