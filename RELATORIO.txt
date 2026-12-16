@@ -1,0 +1,139 @@
+RELATÓRIO DE RESULTADOS E SEGURANÇA
+App da Feira de Ciências (FECT) - IFSULDEMINAS Campus Muzambinho
+
+
+1. PONTOS APONTADOS NA AVALIAÇÃO
+
+  a) Falta de orientação a objetos no código.
+  b) Falta de um relatório dos resultados.
+  c) Segurança: padronizar as variáveis de entrada (principalmente as de avaliação),
+     limitar a quantidade de caracteres e verificar CPF e rua, para evitar fraudes.
+
+
+2. ORIENTAÇÃO A OBJETOS
+
+As regras do sistema saíram das telas e viraram classes.
+As telas continuam como componentes React, que é o padrão da biblioteca.
+
+  Classe                  Arquivo                    Responsabilidade
+  ----------------------  -------------------------  ---------------------------------------
+  Projeto                 src/domain/Projeto.ts      Dados e regras de um projeto e o pódio
+  Avaliacao               src/domain/Avaliacao.ts    Nota e feedback já validados
+  Usuario (abstrata)      src/domain/Usuario.ts      Base dos perfis
+  Visitante, Aluno,       src/domain/Usuario.ts      O que cada perfil pode fazer
+  Professor
+  Validador (abstrata)    src/domain/validadores.ts  Base das validações
+  ValidadorTexto, Nome,   src/domain/validadores.ts  Uma regra para cada tipo de dado
+  Codigo, Usuario, Nota,
+  CPF
+  VerificadorEndereco     src/domain/Endereco.ts     Confere CEP e rua
+  RepositorioProjetos     src/lib/projectsService.ts Operações do CRUD (classe abstrata)
+  RepositorioFirestore    src/lib/projectsService.ts CRUD no banco Firestore
+
+Conceitos aplicados:
+
+  Encapsulamento  Projeto e Avaliacao têm construtor privado e não podem ser alterados de
+                  fora. Projeto novo só é criado passando pela validação.
+  Herança         Professor, Aluno e Visitante herdam de Usuario. ValidadorNome e
+                  ValidadorCodigo herdam de ValidadorTexto, que herda de Validador.
+  Polimorfismo    Cada validador implementa converter() do seu jeito; cada perfil responde
+                  de forma diferente a podeGerenciar() e rotaInicial.
+  Abstração       As telas usam RepositorioProjetos, sem depender dos detalhes do Firestore.
+
+
+3. SEGURANÇA
+
+3.1 Padronização e limites das entradas
+
+  Campo              Regra                                     Padronização
+  -----------------  ----------------------------------------  --------------------------
+  Nota               0 a 10, uma casa decimal                  aceita "8,5" ou "8.5"
+  Feedback           10 a 600 caracteres                       remove espaços sobrando
+  Código do estande  letra e número, sem repetir               "a7" vira "A-07"
+  Título             5 a 100 caracteres                        remove espaços sobrando
+  Resumo             10 a 150 caracteres                       remove espaços sobrando
+  Descrição          20 a 600 caracteres                       remove espaços sobrando
+  Área               apenas as 5 opções da lista               -
+  Integrantes        1 a 5, nome e sobrenome, sem repetir      um por linha
+  Orientador(a)      3 a 60 caracteres, nome e sobrenome       remove espaços sobrando
+  Localização        3 a 40 caracteres                         remove espaços sobrando
+  Usuário do aluno   formato nome.sobrenome (opcional)         vira minúsculo
+
+A tela mostra o contador de caracteres nos campos longos.
+
+3.2 CPF
+
+O app confere os dois dígitos verificadores e recusa números repetidos. Apenas a versão
+mascarada (***.982.247-**) é gravada no banco.
+
+Importante: isso confirma que o número é válido, NÃO que ele está registrado na Receita
+Federal nem que pertence à pessoa. Essa consulta exige um serviço pago (ex.: Serpro).
+
+3.3 Rua
+
+O CEP é conferido no ViaCEP. Muzambinho tem um CEP único (37890-000), que não traz a rua;
+nesse caso a rua é procurada no OpenStreetMap (serviço Nominatim) e gravada com o nome
+oficial encontrado. Se a rua não existir, ou se os serviços estiverem fora do ar, o
+cadastro não é salvo.
+
+3.4 Regras no banco (firestore.rules)
+
+As mesmas regras de tipo e tamanho foram escritas no servidor, para barrar quem tente
+gravar por fora do app. O CPF completo é recusado.
+ATENÇÃO: as regras precisam ser publicadas no Console do Firebase para passar a valer.
+
+
+4. RESULTADOS DOS TESTES
+
+4.1 Testes automáticos (npm test): 12 de 12 aprovados
+
+  - Texto longo mantém os parágrafos
+  - Nota aceita vírgula e recusa valores fora de 0 a 10
+  - CPF confere os dígitos verificadores
+  - Código do estande é padronizado
+  - Projeto novo sai padronizado e sem o CPF completo
+  - Projeto recusa entradas inválidas
+  - Edição mantém CPF, endereço e avaliação já salvos
+  - Projeto antigo, sem CPF e endereço, ainda pode ser editado
+  - Pódio traz os três avaliados com maior nota
+  - Cada perfil responde do seu jeito
+  - CEP inexistente e rua errada são recusados (serviços simulados)
+  - Projetos de exemplo respeitam as mesmas regras
+
+4.2 Testes no navegador
+
+  Entrada                              Resultado
+  -----------------------------------  --------------------------------------------------
+  Rua "Rua Inventada dos Testes"       Recusada: não encontrada em Muzambinho/MG
+  Rua "Rua Tiradentes"                 Aceita
+  Título "abc"                         Recusado: mínimo de 5 caracteres
+  Nota "11"                            Recusada: deve ficar entre 0 e 10
+
+4.3 Compilação
+
+  Compilação de produção (npm run build) e conferência de tipos sem erros.
+  A análise de estilo (npm run lint) aponta 1 erro em AuthContext.tsx, que já existia.
+
+4.4 O que ainda NÃO foi testado
+
+  - Gravar um projeto ou uma avaliação válidos no banco real.
+  - As regras do Firestore (não foram publicadas nem simuladas).
+  - O APK Android com essas mudanças, incluindo a consulta de rua dentro dele.
+
+
+5. LIMITAÇÕES CONHECIDAS
+
+  - O login é simulado: qualquer pessoa pode entrar como professor. Por isso o banco ainda
+    permite que qualquer um altere ou exclua projetos que respeitem o formato. É o principal
+    risco de fraude que resta.
+  - O banco é de leitura pública: rua, CEP e CPF mascarado podem ser lidos por qualquer
+    pessoa. Usar somente dados fictícios na demonstração.
+  - A consulta de rua é feita no aparelho do usuário. O OpenStreetMap pode não ter ruas
+    novas ou rurais, e o serviço gratuito tem limite de uso.
+  - Projetos cadastrados antes desta versão não têm CPF nem endereço.
+
+
+6. PRÓXIMOS PASSOS
+
+  1. Login real com Firebase Authentication e regras que só deixem professor avaliar.
+  2. Guardar os dados pessoais em uma área do banco sem leitura pública.

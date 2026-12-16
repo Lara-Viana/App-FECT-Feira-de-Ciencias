@@ -12,10 +12,11 @@ import PageShell from "@/components/PageShell";
 import DataState from "@/components/DataState";
 import { useAuth } from "@/context/AuthContext";
 import { useProject } from "@/hooks/useProjects";
-import { atualizarProjeto, criarProjeto, type ProjectInput } from "@/lib/projectsService";
-import type { Area, Project } from "@/lib/mockData";
-
-const AREAS: Area[] = ["Exatas", "Biológicas", "Agrárias", "Humanas", "Tecnologia"];
+import { repositorioProjetos } from "@/lib/projectsService";
+import { AREAS, Projeto, type Area } from "@/domain/Projeto";
+import { VerificadorEndereco } from "@/domain/Endereco";
+import { LIMITES } from "@/domain/validadores";
+import Contador from "@/components/Contador";
 
 export default function EditarProjetoPage() {
   // useSearchParams exige <Suspense> em páginas estáticas.
@@ -28,17 +29,17 @@ export default function EditarProjetoPage() {
 
 function Conteudo() {
   const id = useSearchParams().get("id"); // null = criando projeto novo
-  const { session, loading } = useAuth();
+  const { usuario, loading } = useAuth();
   const router = useRouter();
   const { project, loading: loadingProject, error } = useProject(id);
 
   useEffect(() => {
-    if (!loading && session?.role !== "professor") {
+    if (!loading && !usuario.podeGerenciar()) {
       router.replace("/login");
     }
-  }, [loading, session, router]);
+  }, [loading, usuario, router]);
 
-  if (loading || session?.role !== "professor") return null;
+  if (loading || !usuario.podeGerenciar()) return null;
 
   return (
     <>
@@ -66,15 +67,8 @@ function Conteudo() {
   );
 }
 
-/** Texto de um campo -> lista de nomes (um por linha). */
-const linhasParaLista = (texto: string) =>
-  texto
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-
 /** Formulário de cadastro. Se receber `project`, funciona como edição. */
-function FormularioProjeto({ project }: { project?: Project }) {
+function FormularioProjeto({ project }: { project?: Projeto }) {
   const router = useRouter();
   const editando = Boolean(project);
 
@@ -88,6 +82,9 @@ function FormularioProjeto({ project }: { project?: Project }) {
   const [advisor, setAdvisor] = useState(project?.advisor ?? "");
   const [location, setLocation] = useState(project?.location ?? "Quadra 1");
   const [studentUsername, setStudentUsername] = useState(project?.studentUsername ?? "");
+  const [cpf, setCpf] = useState("");
+  const [cep, setCep] = useState(project?.cep ?? "37890-000");
+  const [rua, setRua] = useState(project?.rua ?? "");
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -96,28 +93,21 @@ function FormularioProjeto({ project }: { project?: Project }) {
     setSaving(true);
     setErro(null);
 
-    // Campos editáveis do formulário.
-    const dados = {
-      code: code.trim(),
-      title: title.trim(),
-      summary: summary.trim(),
-      description: description.trim(),
-      area,
-      group: linhasParaLista(group),
-      advisor: advisor.trim(),
-      location: location.trim(),
-      studentUsername: studentUsername.trim(),
-    };
-
     try {
-      if (project) {
-        // UPDATE — não mexe em nota/feedback, que pertencem à avaliação.
-        await atualizarProjeto(project.id, dados);
-      } else {
-        // CREATE — projeto novo nasce sem nota.
-        const novo: ProjectInput = { ...dados, image: dados.title, score: null, feedback: null };
-        await criarProjeto(novo);
-      }
+      // Só consulta a internet se o endereço for novo ou tiver mudado.
+      const cepMudou = cep !== (project?.cep ?? "37890-000");
+      const mudou = rua.trim() !== (project?.rua ?? "") || cepMudou;
+      const endereco = mudou ? await new VerificadorEndereco().verificar(cep, rua) : null;
+
+      // Valida e padroniza tudo; se algo estiver errado, nada é gravado.
+      const salvo = Projeto.deFormulario(
+        { code, title, summary, description, area, group, advisor, location, studentUsername, cpf },
+        endereco,
+        project
+      );
+      if (project) await repositorioProjetos.atualizar(salvo);
+      else await repositorioProjetos.criar(salvo);
+
       router.push("/avaliador/gerenciar");
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Falha ao salvar.");
@@ -137,29 +127,33 @@ function FormularioProjeto({ project }: { project?: Project }) {
 
       <div>
         <label className="text-[12px] text-ink-soft" htmlFor="code">Código do estande (ex.: A-07)</label>
-        <input id="code" required value={code} onChange={(e) => setCode(e.target.value)} className={campo} />
+        <input id="code" maxLength={8} required value={code} onChange={(e) => setCode(e.target.value)} className={campo} />
       </div>
 
       <div>
         <label className="text-[12px] text-ink-soft" htmlFor="title">Título</label>
-        <input id="title" required value={title} onChange={(e) => setTitle(e.target.value)} className={campo} />
+        <input id="title" maxLength={LIMITES.titulo.max} required value={title} onChange={(e) => setTitle(e.target.value)} className={campo} />
+        <Contador texto={title} max={LIMITES.titulo.max} />
       </div>
 
       <div>
         <label className="text-[12px] text-ink-soft" htmlFor="summary">Resumo (uma frase)</label>
-        <input id="summary" required value={summary} onChange={(e) => setSummary(e.target.value)} className={campo} />
+        <input id="summary" maxLength={LIMITES.resumo.max} required value={summary} onChange={(e) => setSummary(e.target.value)} className={campo} />
+        <Contador texto={summary} max={LIMITES.resumo.max} />
       </div>
 
       <div>
         <label className="text-[12px] text-ink-soft" htmlFor="description">Descrição completa</label>
         <textarea
           id="description"
+maxLength={LIMITES.descricao.max}
           required
           rows={5}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           className={`${campo} resize-none leading-relaxed`}
         />
+        <Contador texto={description} max={LIMITES.descricao.max} />
       </div>
 
       <div>
@@ -185,24 +179,72 @@ function FormularioProjeto({ project }: { project?: Project }) {
 
       <div>
         <label className="text-[12px] text-ink-soft" htmlFor="advisor">Orientador(a)</label>
-        <input id="advisor" required value={advisor} onChange={(e) => setAdvisor(e.target.value)} className={campo} />
+        <input id="advisor" maxLength={LIMITES.nomePessoa.max} required value={advisor} onChange={(e) => setAdvisor(e.target.value)} className={campo} />
       </div>
 
       <div>
         <label className="text-[12px] text-ink-soft" htmlFor="location">Localização</label>
-        <input id="location" required value={location} onChange={(e) => setLocation(e.target.value)} className={campo} />
+        <input id="location" maxLength={LIMITES.local.max} required value={location} onChange={(e) => setLocation(e.target.value)} className={campo} />
       </div>
 
       <div>
         <label className="text-[12px] text-ink-soft" htmlFor="student">Usuário do aluno responsável (opcional)</label>
         <input
           id="student"
+maxLength={LIMITES.usuario.max}
           value={studentUsername}
           onChange={(e) => setStudentUsername(e.target.value)}
           placeholder="ex.: maria.souza"
           className={campo}
         />
       </div>
+
+      <fieldset className="space-y-4 border-t border-line pt-4">
+        <legend className="text-[13px] font-semibold">Verificação do aluno responsável</legend>
+        <div>
+          <label className="text-[12px] text-ink-soft" htmlFor="cpf">
+            CPF{project?.responsavelCpf ? ` (salvo: ${project.responsavelCpf}; preencha só para trocar)` : ""}
+          </label>
+          <input
+            id="cpf"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={14}
+            required={!editando}
+            value={cpf}
+            onChange={(e) => setCpf(e.target.value)}
+            placeholder="000.000.000-00"
+            className={campo}
+          />
+        </div>
+        <div>
+          <label className="text-[12px] text-ink-soft" htmlFor="cep">CEP</label>
+          <input
+            id="cep"
+            inputMode="numeric"
+            maxLength={9}
+            required={!editando}
+            value={cep}
+            onChange={(e) => setCep(e.target.value)}
+            className={campo}
+          />
+        </div>
+        <div>
+          <label className="text-[12px] text-ink-soft" htmlFor="rua">Rua (sem número)</label>
+          <input
+            id="rua"
+            maxLength={LIMITES.rua.max}
+            required={!editando}
+            value={rua}
+            onChange={(e) => setRua(e.target.value)}
+            placeholder="ex.: Rua Tiradentes"
+            className={campo}
+          />
+          <p className="text-[11px] text-ink-soft mt-1.5">
+            Rua conferida no ViaCEP e no OpenStreetMap. Só o CPF mascarado é gravado.
+          </p>
+        </div>
+      </fieldset>
 
       <button
         type="submit"

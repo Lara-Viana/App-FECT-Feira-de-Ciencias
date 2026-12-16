@@ -8,19 +8,14 @@ import {
   ReactNode,
 } from "react";
 
-// Perfis possíveis no app.
-export type Role = "visitante" | "aluno" | "professor";
+import { Usuario, type Role, type Session } from "@/domain/Usuario";
 
-export type Session = {
-  role: Role;
-  name: string;
-  username?: string;
-  projectId?: string; // usado quando role === "aluno"
-};
+export type { Role, Session };
 
 // O que o contexto oferece às telas: sessão atual e funções de entrar/sair.
 type AuthContextValue = {
   session: Session | null;
+  usuario: Usuario; // mesma sessão, como objeto (Visitante, Aluno ou Professor)
   loading: boolean;
   loginAs: (session: Session) => void;
   logout: () => void;
@@ -66,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, loading, loginAs, logout }}>
+    <AuthContext.Provider value={{ session, usuario: Usuario.daSessao(session), loading, loginAs, logout }}>
       {children}
     </AuthContext.Provider>
   );

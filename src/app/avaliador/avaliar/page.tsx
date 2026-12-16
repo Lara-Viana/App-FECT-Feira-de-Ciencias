@@ -13,8 +13,11 @@ import AreaChip from "@/components/AreaChip";
 import DataState from "@/components/DataState";
 import { useAuth } from "@/context/AuthContext";
 import { useProject } from "@/hooks/useProjects";
-import { salvarAvaliacao } from "@/lib/projectsService";
-import type { Project } from "@/lib/mockData";
+import { repositorioProjetos } from "@/lib/projectsService";
+import { Avaliacao } from "@/domain/Avaliacao";
+import { LIMITES } from "@/domain/validadores";
+import type { Projeto } from "@/domain/Projeto";
+import Contador from "@/components/Contador";
 
 export default function AvaliarProjetoPage() {
   // useSearchParams exige <Suspense> em páginas estáticas.
@@ -27,18 +30,18 @@ export default function AvaliarProjetoPage() {
 
 function Conteudo() {
   const id = useSearchParams().get("id");
-  const { session, loading } = useAuth();
+  const { usuario, loading } = useAuth();
   const router = useRouter();
   const { project, loading: loadingProject, error } = useProject(id);
 
   // Só professor acessa esta tela.
   useEffect(() => {
-    if (!loading && session?.role !== "professor") {
+    if (!loading && !usuario.podeGerenciar()) {
       router.replace("/login");
     }
-  }, [loading, session, router]);
+  }, [loading, usuario, router]);
 
-  if (loading || session?.role !== "professor") return null;
+  if (loading || !usuario.podeGerenciar()) return null;
 
   return (
     <>
@@ -63,7 +66,7 @@ function Conteudo() {
 }
 
 /** Formulário de nota + feedback de um projeto. */
-function FormularioAvaliacao({ project }: { project: Project }) {
+function FormularioAvaliacao({ project }: { project: Projeto }) {
   // Valores iniciais = avaliação já existente (permite corrigir uma nota).
   const [score, setScore] = useState(project.score?.toString() ?? "");
   const [feedback, setFeedback] = useState(project.feedback ?? "");
@@ -76,7 +79,7 @@ function FormularioAvaliacao({ project }: { project: Project }) {
     setSaving(true);
     setErro(null);
     try {
-      await salvarAvaliacao(project.id, Number(score), feedback.trim());
+      await repositorioProjetos.salvarAvaliacao(project.id, Avaliacao.criar(score, feedback));
       setSaved(true);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Falha ao salvar.");
@@ -118,10 +121,10 @@ function FormularioAvaliacao({ project }: { project: Project }) {
             </label>
             <input
               id="score"
-              type="number"
-              min={0}
-              max={10}
-              step={0.1}
+              type="text"
+              inputMode="decimal"
+              maxLength={4}
+              placeholder="ex.: 8,5"
               required
               value={score}
               onChange={(e) => {
@@ -140,6 +143,7 @@ function FormularioAvaliacao({ project }: { project: Project }) {
               id="feedback"
               required
               rows={5}
+              maxLength={LIMITES.feedback.max}
               value={feedback}
               onChange={(e) => {
                 setFeedback(e.target.value);
@@ -148,6 +152,7 @@ function FormularioAvaliacao({ project }: { project: Project }) {
               placeholder="Descreva pontos fortes e sugestões de melhoria..."
               className="mt-1.5 w-full border border-line bg-white px-3 py-2.5 text-[14px] leading-relaxed focus:outline-none focus:border-forest resize-none"
             />
+            <Contador texto={feedback} max={LIMITES.feedback.max} />
           </div>
 
           <button

@@ -8,6 +8,7 @@ import ProjectVisual from "@/components/ProjectVisual";
 import DataState from "@/components/DataState";
 import { useProjects } from "@/hooks/useProjects";
 import { winners, eventInfo } from "@/lib/mockData";
+import { Projeto } from "@/domain/Projeto";
 
 const placeMeta = {
   1: { label: "1º lugar", icon: Trophy, color: "#E2A23B" },
@@ -20,10 +21,7 @@ export default function PremiacaoPage() {
 
   // O pódio é calculado a partir das notas gravadas no Firestore:
   // os 3 projetos avaliados com maior nota.
-  const podium = projects
-    .filter((p) => p.score !== null)
-    .sort((a, b) => (b.score as number) - (a.score as number))
-    .slice(0, 3);
+  const podium = Projeto.podio(projects);
 
   // As menções honrosas continuam definidas manualmente em mockData.ts.
   const mentions = winners

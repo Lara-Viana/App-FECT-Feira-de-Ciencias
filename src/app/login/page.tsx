@@ -7,6 +7,7 @@ import Link from "next/link";
 import PageShell from "@/components/PageShell";
 import { useAuth } from "@/context/AuthContext";
 import { mockProfessors, mockStudents } from "@/lib/mockData";
+import { Usuario, type Session } from "@/domain/Usuario";
 
 // Etapas da tela: escolher o perfil -> (professor | aluno) preencher o login.
 type Step = "select" | "professor" | "aluno";
@@ -19,6 +20,12 @@ export default function LoginPage() {
   const [step, setStep] = useState<Step>("select");
   const router = useRouter();
   const { loginAs } = useAuth();
+
+  /** Guarda a sessão e abre a tela inicial do perfil. */
+  const entrar = (sessao: Session) => {
+    loginAs(sessao);
+    router.push(Usuario.daSessao(sessao).rotaInicial);
+  };
 
   // Visitante não precisa de login: vai direto para o início.
   const continueAsVisitor = () => {
@@ -79,8 +86,7 @@ export default function LoginPage() {
               onSubmit={(username) => {
                 const prof = mockProfessors.find((p) => p.username === username);
                 if (!prof) return;
-                loginAs({ role: "professor", name: prof.name, username: prof.username });
-                router.push("/avaliador");
+                entrar({ role: "professor", name: prof.name, username: prof.username });
               }}
             />
           )}
@@ -92,13 +98,12 @@ export default function LoginPage() {
               onSubmit={(username) => {
                 const student = mockStudents.find((s) => s.username === username);
                 if (!student) return;
-                loginAs({
+                entrar({
                   role: "aluno",
                   name: student.name,
                   username: student.username,
                   projectId: student.projectId,
                 });
-                router.push("/aluno");
               }}
             />
           )}

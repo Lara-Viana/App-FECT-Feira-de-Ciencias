@@ -1,117 +1,119 @@
 // Camada de acesso ao banco (Cloud Firestore) — aqui ficam as 4 operações do CRUD.
 //
-//   C reate  -> criarProjeto()
-//   R ead    -> ouvirProjetos() / ouvirProjeto()   (tempo real)
-//   U pdate  -> atualizarProjeto() / salvarAvaliacao()
-//   D elete  -> excluirProjeto()
+//   C reate  -> repositorioProjetos.criar()
+//   R ead    -> repositorioProjetos.ouvirTodos() / ouvirUm()   (tempo real)
+//   U pdate  -> repositorioProjetos.atualizar() / salvarAvaliacao()
+//   D elete  -> repositorioProjetos.excluir()
 //
-// Coleção usada no Firestore: "projetos". Cada documento é um `Project` (sem o campo id,
-// pois o id é o próprio nome do documento).
+// As telas só conhecem a classe abstrata `RepositorioProjetos` (ABSTRAÇÃO): para trocar
+// o Firestore por outro banco, basta criar outra subclasse.
+//
+// Só entram no banco objetos `Projeto` e `Avaliacao`, que já nascem validados.
 
 import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
+  where,
   addDoc,
   updateDoc,
   writeBatch,
   type Unsubscribe,
 } from "firebase/firestore";
 import { getDb } from "./firebase";
-import { seedProjects, type Project } from "./mockData";
+import { seedProjects } from "./mockData";
+import { Projeto } from "@/domain/Projeto";
+import type { Avaliacao } from "@/domain/Avaliacao";
+import { ErroValidacao } from "@/domain/validadores";
 
-const COLECAO = "projetos";
-
-/** Dados editáveis de um projeto (tudo menos o `id`). */
-export type ProjectInput = Omit<Project, "id">;
-
-/** Converte o documento do Firestore em um `Project` (acrescenta o id e preenche campos ausentes). */
-function paraProjeto(id: string, data: Record<string, unknown>): Project {
-  return {
-    id,
-    code: (data.code as string) ?? "",
-    title: (data.title as string) ?? "",
-    summary: (data.summary as string) ?? "",
-    description: (data.description as string) ?? "",
-    area: (data.area as Project["area"]) ?? "Exatas",
-    group: (data.group as string[]) ?? [],
-    advisor: (data.advisor as string) ?? "",
-    location: (data.location as string) ?? "",
-    image: (data.image as string) ?? "",
-    score: typeof data.score === "number" ? data.score : null,
-    feedback: (data.feedback as string | null) ?? null,
-    studentUsername: (data.studentUsername as string) ?? "",
-  };
+export abstract class RepositorioProjetos {
+  abstract ouvirTodos(aoMudar: (p: Projeto[]) => void, aoErrar: (e: Error) => void): () => void;
+  abstract ouvirUm(id: string, aoMudar: (p: Projeto | null) => void, aoErrar: (e: Error) => void): () => void;
+  abstract criar(projeto: Projeto): Promise<string>;
+  abstract atualizar(projeto: Projeto): Promise<void>;
+  abstract salvarAvaliacao(id: string, avaliacao: Avaliacao): Promise<void>;
+  abstract excluir(id: string): Promise<void>;
+  abstract carregarExemplos(): Promise<void>;
 }
 
-/** READ — escuta TODOS os projetos em tempo real (ordenados pelo código do estande). */
-export function ouvirProjetos(
-  aoMudar: (projetos: Project[]) => void,
-  aoErrar: (erro: Error) => void
-): Unsubscribe {
-  const q = query(collection(getDb(), COLECAO), orderBy("code"));
-  return onSnapshot(
-    q,
-    (snap) => aoMudar(snap.docs.map((d) => paraProjeto(d.id, d.data()))),
-    aoErrar
-  );
-}
+export class RepositorioFirestore extends RepositorioProjetos {
+  private static readonly COLECAO = "projetos";
 
-/** READ — escuta UM projeto em tempo real. Devolve `null` se o documento não existir. */
-export function ouvirProjeto(
-  id: string,
-  aoMudar: (projeto: Project | null) => void,
-  aoErrar: (erro: Error) => void
-): Unsubscribe {
-  return onSnapshot(
-    doc(getDb(), COLECAO, id),
-    (snap) => aoMudar(snap.exists() ? paraProjeto(snap.id, snap.data()) : null),
-    aoErrar
-  );
-}
-
-/** CREATE — cria um projeto novo (o Firestore gera o id) e devolve o id criado. */
-export async function criarProjeto(dados: ProjectInput): Promise<string> {
-  const ref = await addDoc(collection(getDb(), COLECAO), dados);
-  return ref.id;
-}
-
-/** UPDATE — altera os dados cadastrais de um projeto (só os campos informados). */
-export async function atualizarProjeto(
-  id: string,
-  dados: Partial<ProjectInput>
-): Promise<void> {
-  await updateDoc(doc(getDb(), COLECAO, id), dados);
-}
-
-/** UPDATE — grava a nota e o feedback dados pelo professor avaliador. */
-export async function salvarAvaliacao(
-  id: string,
-  nota: number,
-  feedback: string
-): Promise<void> {
-  await updateDoc(doc(getDb(), COLECAO, id), { score: nota, feedback });
-}
-
-/** DELETE — remove o projeto do banco. */
-export async function excluirProjeto(id: string): Promise<void> {
-  await deleteDoc(doc(getDb(), COLECAO, id));
-}
-
-/**
- * Popula o banco com os projetos de exemplo (`seedProjects`), usando ids fixos (p1, p2...)
- * para que os alunos fictícios do login continuem vinculados ao projeto certo.
- * Usa `writeBatch` para gravar tudo de uma vez só.
- */
-export async function carregarProjetosDeExemplo(): Promise<void> {
-  const db = getDb();
-  const lote = writeBatch(db);
-  for (const { id, ...dados } of seedProjects) {
-    lote.set(doc(db, COLECAO, id), dados);
+  private get colecao() {
+    return collection(getDb(), RepositorioFirestore.COLECAO);
   }
-  await lote.commit();
+
+  private documento(id: string) {
+    return doc(getDb(), RepositorioFirestore.COLECAO, id);
+  }
+
+  /** READ — escuta TODOS os projetos em tempo real (ordenados pelo código do estande). */
+  ouvirTodos(aoMudar: (p: Projeto[]) => void, aoErrar: (e: Error) => void): Unsubscribe {
+    return onSnapshot(
+      query(this.colecao, orderBy("code")),
+      (snap) => aoMudar(snap.docs.map((d) => Projeto.doBanco(d.id, d.data()))),
+      aoErrar
+    );
+  }
+
+  /** READ — escuta UM projeto em tempo real. Devolve `null` se o documento não existir. */
+  ouvirUm(id: string, aoMudar: (p: Projeto | null) => void, aoErrar: (e: Error) => void): Unsubscribe {
+    return onSnapshot(
+      this.documento(id),
+      (snap) => aoMudar(snap.exists() ? Projeto.doBanco(snap.id, snap.data()) : null),
+      aoErrar
+    );
+  }
+
+  /** CREATE — cria um projeto novo e devolve o id criado. */
+  async criar(projeto: Projeto): Promise<string> {
+    await this.exigirCodigoLivre(projeto.code);
+    const ref = await addDoc(this.colecao, projeto.paraBanco());
+    return ref.id;
+  }
+
+  /** UPDATE — altera o cadastro. Nota e feedback ficam de fora: pertencem à avaliação. */
+  async atualizar(projeto: Projeto): Promise<void> {
+    await this.exigirCodigoLivre(projeto.code, projeto.id);
+    const cadastro: Partial<ReturnType<Projeto["paraBanco"]>> = projeto.paraBanco();
+    delete cadastro.score;
+    delete cadastro.feedback;
+    await updateDoc(this.documento(projeto.id), cadastro);
+  }
+
+  /** UPDATE — grava a nota e o feedback dados pelo professor avaliador. */
+  async salvarAvaliacao(id: string, avaliacao: Avaliacao): Promise<void> {
+    await updateDoc(this.documento(id), { score: avaliacao.nota, feedback: avaliacao.feedback });
+  }
+
+  /** DELETE — remove o projeto do banco. */
+  async excluir(id: string): Promise<void> {
+    await deleteDoc(this.documento(id));
+  }
+
+  /**
+   * Popula o banco com os projetos de exemplo, usando ids fixos (p1, p2...)
+   * para que os alunos fictícios do login continuem vinculados ao projeto certo.
+   */
+  async carregarExemplos(): Promise<void> {
+    const lote = writeBatch(getDb());
+    for (const { id, ...dados } of seedProjects) {
+      lote.set(this.documento(id), dados);
+    }
+    await lote.commit();
+  }
+
+  /** Dois projetos não podem usar o mesmo estande. */
+  private async exigirCodigoLivre(codigo: string, idAtual?: string): Promise<void> {
+    const snap = await getDocs(query(this.colecao, where("code", "==", codigo)));
+    if (snap.docs.some((d) => d.id !== idAtual)) {
+      throw new ErroValidacao(`Código do estande: ${codigo} já está em uso.`);
+    }
+  }
 }
 
+export const repositorioProjetos: RepositorioProjetos = new RepositorioFirestore();
